@@ -1,0 +1,25 @@
+{
+  "name": "accounted-korjournal-import",
+  "version": "1.0.0",
+  "description": "Importera en hel månads körjournal (CSV, Excel, PDF) från WorkMirror, Lexus Link+, ABAX, Volvo m.fl. direkt till Accounted via MCP.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "accounted",
+    "korjournal",
+    "mileage",
+    "workmirror",
+    "lexus",
+    "mcp",
+    "swedish-accounting",
+    "santa-claude"
+  ]
+}

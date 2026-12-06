@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Körjournal-importör · Accounted</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="frame">
+      <main class="panel">
+        <!-- Header -->
+        <header class="page-header">
+          <div class="header-left">
+            <div class="title-row">
+              <h1>Körjournal-importör</h1>
+              <button
+                type="button"
+                class="help-btn"
+                id="btn-help"
+                aria-label="Visa information om körjournal-importören"
+                title="Så fungerar det"
+              >
+                ?
+              </button>
+            </div>
+            <p class="subtitle">
+              Importera en hel månads resor (CSV, Excel eller PDF) från WorkMirror, Lexus Link+, ABAX, Volvo m.fl. till Accounted.
+            </p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-secondary" id="btn-connect-modal">
+              <span class="status-dot" id="conn-dot"></span>
+              <span id="conn-label">Anslut Accounted</span>
+            </button>
+            <button type="button" class="btn btn-primary" id="btn-open-import" disabled>
+              Importera till Accounted
+            </button>
+          </div>
+        </header>
+
+        <!-- Attention line (ochre, max one) -->
+        <p class="attn" id="attn-line" hidden></p>
+
+        <!-- Step 1: Upload / Dropzone -->
+        <section class="card upload-card" id="upload-section">
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Släpp eller välj körjournalsfil">
+            <input
+              type="file"
+              id="file-input"
+              accept=".csv,.tsv,.xlsx,.xlsm,.pdf,.txt"
+              hidden
+            />
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 16V4m0 0-4 4m4-4 4 4" />
+                <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+              </svg>
+            </div>
+            <div class="dropzone-title">Släpp din körjournal här eller klicka för att välja fil</div>
+            <div class="dropzone-hint">Stöder CSV, Excel (.xlsx) och PDF från WorkMirror, Lexus Link+, Toyota MyT, Volvo, ABAX m.fl.</div>
+            <div class="dropzone-actions">
+              <button type="button" class="btn btn-primary" id="btn-pick-file">Välj fil</button>
+              <button type="button" class="btn btn-secondary" id="btn-load-sample">Testa med WorkMirror-exempel</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Workspace (visible once a file is loaded) -->
+        <div id="workspace" hidden>
+          <!-- File meta bar + vehicle & employee settings -->
+          <section class="card config-card">
+            <div class="config-top">
+              <div class="file-meta">
+                <span class="meta-pill" id="meta-provider">WorkMirror</span>
+                <span class="file-name" id="meta-filename"></span>
+                <span class="file-period tabular" id="meta-period"></span>
+              </div>
+              <div class="config-top-actions">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-open-mapping">Kolumnmappning</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-export-pdf">Ladda ner PDF-underlag</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-file">Byt fil</button>
+              </div>
+            </div>
+
+            <div class="config-grid">
+              <label class="field">
+                <span>Fordonstyp (styr skattefri schablon)</span>
+                <select id="cfg-vehicle-type">
+                  <option value="own_car">Egen bil (25 kr/mil)</option>
+                  <option value="company_car_fossil">Förmånsbil bensin/diesel (12 kr/mil)</option>
+                  <option value="company_car_electric">Förmånsbil el (9,50 kr/mil)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Registreringsnummer</span>
+                <input type="text" id="cfg-regnr" placeholder="t.ex. ABC12D" maxlength="20" />
+              </label>
+
+              <label class="field">
+                <span>Anställd (valfri, från Accounted)</span>
+                <select id="cfg-employee">
+                  <option value="">Ej kopplad (ägare / standard)</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <!-- KPI Strip -->
+          <section class="kpi-grid" aria-label="Sammanfattning av valda resor">
+            <div class="kpi-card">
+              <div class="kpi-label">Valda tjänsteresor</div>
+              <div class="kpi-value tabular" id="kpi-count">0</div>
+              <div class="kpi-sub" id="kpi-sub-count">av 0 totalt i filen</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Total sträcka</div>
+              <div class="kpi-value tabular" id="kpi-distance">0 km</div>
+              <div class="kpi-sub tabular" id="kpi-mil">0,00 mil</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Skattefri milersättning</div>
+              <div class="kpi-value tabular kpi-money" id="kpi-amount">0,00 kr</div>
+              <div class="kpi-sub" id="kpi-rate">25 kr/mil · konto 7331</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Skatteverket-kontroll</div>
+              <div class="kpi-value tabular" id="kpi-compliance">Klar</div>
+              <div class="kpi-sub" id="kpi-compliance-sub">Alla krav uppfyllda</div>
+            </div>
+          </section>
+
+          <!-- Smart Destination Clusters -->
+          <section class="card cluster-card" id="cluster-section" hidden>
+            <div class="section-head">
+              <div>
+                <h2>Snabbfyll ärende per destination</h2>
+                <p class="section-desc">
+                  GPS-adresser i samma postområde grupperas automatiskt (ut- och hemresa). Fyll i en gång så uppdateras alla resor och regeln sparas till nästa månad.
+                </p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-rules">Rensa sparade regler</button>
+            </div>
+            <div class="cluster-list" id="cluster-list"></div>
+          </section>
+
+          <!-- Trips table -->
+          <section class="card table-card">
+            <div class="table-toolbar">
+              <div class="segmented" role="tablist" aria-label="Filtrera resor">
+                <button type="button" role="tab" class="seg-btn active" data-filter="business" aria-selected="true">
+                  Endast tjänst <span class="seg-count tabular" id="cnt-business">0</span>
+                </button>
+                <button type="button" role="tab" class="seg-btn" data-filter="all" aria-selected="false">
+                  Alla <span class="seg-count tabular" id="cnt-all">0</span>
+                </button>
+                <button type="button" role="tab" class="seg-btn" data-filter="issues" aria-selected="false">
+                  Behöver åtgärd <span class="seg-count tabular" id="cnt-issues">0</span>
+                </button>
+              </div>
+
+              <div class="toolbar-right">
+                <input
+                  type="search"
+                  class="toolbar-search"
+                  id="search-input"
+                  placeholder="Sök adress, ärende, datum..."
+                  aria-label="Sök bland resor"
+                />
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-select-visible">Markera synliga</button>
+              </div>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="trips-table-caption" class="table-wrapper">
+              <table class="trips-table">
+                <caption id="trips-table-caption" class="sr-only">Granskning av importerade körjournalsresor</caption>
+                <thead>
+                  <tr>
+                    <th class="col-check">
+                      <input type="checkbox" id="check-all" aria-label="Välj alla synliga resor" />
+                    </th>
+                    <th>Datum</th>
+                    <th>Sträcka (från -> till)</th>
+                    <th class="num">Mätare (km)</th>
+                    <th class="num">Km</th>
+                    <th>Ärende (krav)</th>
+                    <th>Besökt kund / plats</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="trips-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <!-- Modal: Connect Accounted -->
+    <dialog id="dlg-connect" closedby="any" aria-labelledby="dlg-connect-title">
+      <div class="dialog-header">
+        <h2 id="dlg-connect-title">Anslut till Accounted</h2>
+        <button type="button" class="icon-close" data-close-dialog aria-label="Stäng">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <p class="dialog-intro">
+          Skapa en API-nyckel i Accounted under <strong>Inställningar -> API</strong> (behörigheter: <code>payroll:read</code>, <code>payroll:write</code>, <code>pending_operations:approve</code> samt <code>bookkeeping:write</code> om du vill bokföra månaden direkt). Nyckeln sparas aldrig på disk.
+        </p>
+
+        <label class="field">
+          <span>Accounted API-nyckel</span>
+          <input
+            type="password"
+            id="inp-api-key"
+            placeholder="gnubok_sk_live_... eller gnubok_sk_test_..."
+            autocomplete="off"
+            autofocus
+          />
+        </label>
+
+        <details class="advanced-details">
+          <summary>Avancerat (egen URL / staging)</summary>
+          <label class="field">
+            <span>Accounted-server</span>
+            <input type="url" id="inp-base-url" value="https://app.accounted.se" />
+          </label>
+        </details>
+
+        <p class="dialog-status" id="connect-status" aria-live="polite"></p>
+      </div>
+      <form method="dialog" class="dialog-footer">
+        <button type="button" class="btn btn-secondary" id="btn-enable-demo">Kör i Demo-läge</button>
+        <div class="footer-right">
+          <button value="cancel" class="btn btn-ghost">Avbryt</button>
+          <button type="button" class="btn btn-primary" id="btn-do-connect">Anslut och kontrollera</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Modal: Confirm Import & Progress & Book -->
+    <dialog id="dlg-import" closedby="closerequest" aria-labelledby="dlg-import-title">
+      <div class="dialog-header">
+        <h2 id="dlg-import-title">Importera körjournal till Accounted</h2>
+        <button type="button" class="icon-close" data-close-dialog aria-label="Stäng">&times;</button>
+      </div>
+
+      <!-- Phase 1: Confirm -->
+      <div class="dialog-body" id="import-phase-confirm">
+        <div class="summary-box" id="import-summary-box"></div>
+
+        <label class="check-row">
+          <input type="checkbox" id="chk-auto-approve" checked />
+          <span>Godkänn stagade resor automatiskt så de syns direkt i Körjournalen (annars hamnar de under /pending)</span>
+        </label>
+
+        <p class="dialog-note" id="import-mode-note"></p>
+      </div>
+
+      <!-- Phase 2: Progress -->
+      <div class="dialog-body" id="import-phase-progress" hidden>
+        <div class="progress-head">
+          <span id="progress-label">Importerar resor...</span>
+          <span class="tabular" id="progress-counter">0 / 0</span>
+        </div>
+        <progress id="import-progress" value="0" max="100"></progress>
+        <div class="progress-log" id="progress-log"></div>
+      </div>
+
+      <!-- Phase 3: Done + Optional Book Period -->
+      <div class="dialog-body" id="import-phase-done" hidden>
+        <div class="done-banner" id="done-banner"></div>
+
+        <div class="book-box" id="book-box">
+          <h3>Valfritt steg: Bokför periodens milersättning direkt</h3>
+          <p class="section-desc">
+            Skapar ett samlat verifikat i Accounted (Debet <code>7331</code> Skattefria bilersättningar) och markerar resorna som bokförda.
+          </p>
+          <div class="config-grid compact-grid">
+            <label class="field">
+              <span>Bokföringsdatum</span>
+              <input type="date" id="book-entry-date" />
+            </label>
+            <label class="field">
+              <span>Motkonto (Kredit)</span>
+              <select id="book-counter-account">
+                <option value="2820">2820 - Skuld till anställda (standard)</option>
+                <option value="2893">2893 - Skuld till aktieägare (AB)</option>
+                <option value="1930">1930 - Företagskonto (redan utbetald)</option>
+              </select>
+            </label>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="chk-attach-pdf" checked />
+            <span>Bifoga körjournal-PDF som verifikatunderlag (7 års arkivering enligt BFL)</span>
+          </label>
+          <p class="dialog-status" id="book-status" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <form method="dialog" class="dialog-footer">
+        <button value="cancel" class="btn btn-ghost" id="btn-import-close">Stäng</button>
+        <div class="footer-right">
+          <button type="button" class="btn btn-primary" id="btn-start-import" autofocus>Starta import</button>
+          <button type="button" class="btn btn-primary" id="btn-book-period" hidden>Bokför milersättning</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Modal: Column Mapping -->
+    <dialog id="dlg-mapping" closedby="any" aria-labelledby="dlg-mapping-title">
+      <div class="dialog-header">
+        <h2 id="dlg-mapping-title">Kolumnmappning</h2>
+        <button type="button" class="icon-close" data-close-dialog aria-label="Stäng">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <p class="dialog-intro">
+          Har du laddat upp en egen Excel- eller CSV-mall? Justera vilken kolumn som motsvarar respektive fält så tolkas filen om direkt.
+        </p>
+        <div class="mapping-grid" id="mapping-grid"></div>
+      </div>
+      <form method="dialog" class="dialog-footer">
+        <button value="cancel" class="btn btn-ghost">Avbryt</button>
+        <button type="button" class="btn btn-primary" id="btn-apply-mapping">Tillämpa mappning</button>
+      </form>
+    </dialog>
+
+    <!-- Modal: Help -->
+    <dialog id="dlg-help" closedby="any" aria-labelledby="dlg-help-title">
+      <div class="dialog-header">
+        <h2 id="dlg-help-title">Så fungerar Körjournal-importören</h2>
+        <button type="button" class="icon-close" data-close-dialog aria-label="Stäng">&times;</button>
+      </div>
+      <div class="dialog-body help-body">
+        <ol>
+          <li><strong>Ladda upp månadens fil</strong> (CSV, Excel <code>.xlsx</code> eller PDF) från WorkMirror, Lexus Link+, Toyota MyT, Volvo, ABAX eller egen mall.</li>
+          <li><strong>Snabbfyll ärenden per postområde:</strong> Ut- och hemresor till samma plats grupperas så 16 resor till samma kund fylls i med ett enda klick. Reglerna sparas lokalt till nästa månad.</li>
+          <li><strong>Skatteverket-kontroll & dubblettskydd:</strong> Verktyget rundar mätarställningar till heltal, flaggar GPS-glapp, kollar att regnr finns för förmånsbil och jämför mot redan importerade resor i Accounted.</li>
+          <li><strong>Importera & bokför:</strong> Alla valda resor skickas in via Accounteds MCP-server och kan bokföras som ett samlat verifikat på konto <code>7331</code> med PDF-underlag bifogat.</li>
+        </ol>
+      </div>
+      <form method="dialog" class="dialog-footer">
+        <button value="close" class="btn btn-primary" autofocus>Förstått</button>
+      </form>
+    </dialog>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
