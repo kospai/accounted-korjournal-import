@@ -16,7 +16,7 @@ cd accounted-korjournal-import
 npm start
 ```
 
-Öppna `http://localhost:3456` i webbläsaren. Klicka på **"Testa med WorkMirror-exempel"** för att prova direkt, eller anslut din Accounted API-nyckel (`Inställningar -> API`).
+Öppna `http://127.0.0.1:3456` i webbläsaren. Klicka på **"Testa med WorkMirror-exempel"** för att prova direkt, eller anslut din Accounted API-nyckel (`Inställningar -> API`).
 
 ## Vad verktyget löser
 

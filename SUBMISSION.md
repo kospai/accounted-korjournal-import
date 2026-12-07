@@ -16,7 +16,7 @@ Repo: https://github.com/kospai/accounted-korjournal-import
 
 Kom igång (kräver bara Node.js 18+, noll externa paket):
 1. `git clone https://github.com/kospai/accounted-korjournal-import && cd accounted-korjournal-import`
-2. `npm start` och öppna `http://localhost:3456`
+2. `npm start` och öppna `http://127.0.0.1:3456`
 3. Dra in din CSV/Excel/PDF (eller klicka "Testa med WorkMirror-exempel") och anslut din Accounted API-nyckel.
 
 ---
