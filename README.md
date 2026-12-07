@@ -53,7 +53,7 @@ Accounteds inbyggda körjournal tar idag bara en resa i taget manuellt. Med Kör
 
 ## Bonus: Fristående Claude Skill
 
-I [`skill/SKILL.md`](./skill/SKILL.md) finns även en fristående instruktionsfil (noll kod) som du kan ge direkt till Claude med Accounted MCP-koppling.
+I [`skills/korjournal-manadsimport/SKILL.md`](./skills/korjournal-manadsimport/SKILL.md) finns även en fristående instruktionsfil (noll kod) som du kan ge direkt till Claude med Accounted MCP-koppling eller installera via `npx skills add kospai/accounted-korjournal-import`.
 
 ## Tester
 

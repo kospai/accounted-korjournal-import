@@ -27,9 +27,9 @@ Kom igång (kräver bara Node.js 18+, noll externa paket):
 
 En instruktionsfil som låter Claude läsa in en hel månads körjournal från WorkMirror eller bilappar, filtrera privatresor, klustra adresser per postnummer för snabb ärendefyllning, kontrollera mätarglapp och dubbletter samt logga och bokföra milersättningen (konto 7331) direkt via Accounted MCP.
 
-Fil: https://github.com/kospai/accounted-korjournal-import/blob/main/skill/SKILL.md
+Fil: https://github.com/kospai/accounted-korjournal-import/blob/main/skills/korjournal-manadsimport/SKILL.md
 
 Kom igång:
 1. Koppla Accounted MCP i Claude (https://www.accounted.se/docs/api/anslut-claude).
-2. Lägg till `SKILL.md` som projektinstruktion i Claude eller klistra in den i början av chatten.
+2. Installera via `npx skills add kospai/accounted-korjournal-import` eller lägg in `SKILL.md` som projektinstruktion i Claude.
 3. Dra in månadens körjournal (CSV, Excel eller PDF) och skriv "Importera min körjournal".
